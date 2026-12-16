@@ -2,7 +2,7 @@
   "hubName": "Masih Apoteker HUB",
   "organization": "PT MPI",
   "author": "apt. Muhamad Andriyanto Firdaus, S.Farm",
-  "updatedAt": "2026-12-16T03:36:42.192Z",
+  "updatedAt": "2026-12-16T03:37:39.273Z",
   "apps": [
     {
       "id": "app-1797390958641",
@@ -24,10 +24,10 @@
     },
     {
       "id": "app-1797391748717",
-      "name": "2D denah",
-      "desc": "buat denah 2D",
+      "name": "Denah 2D",
+      "desc": "buat denah 2D untuk PBF, Apotek dll",
       "url": "https://masihapt-designdenah-2d.ai.studio/",
-      "color": "from-[#012949] to-[#018A7A]",
+      "color": "from-[#012949] to-[#0E4A7B]",
       "sourceType": "url",
       "category": "Operasional"
     },
