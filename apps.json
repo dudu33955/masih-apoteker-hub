@@ -2,7 +2,7 @@
   "hubName": "Masih Apoteker HUB",
   "organization": "PT MPI",
   "author": "apt. Muhamad Andriyanto Firdaus, S.Farm",
-  "updatedAt": "2026-12-16T03:18:31.887Z",
+  "updatedAt": "2026-12-16T03:18:41.207Z",
   "apps": [
     {
       "id": "app-1797390958641",
@@ -18,7 +18,7 @@
       "name": "Monitoring Suhu Online",
       "desc": "pantau suhu gudang online",
       "url": "https://masih-apoteker-monitoring-suhu-gudang-chiller.ai.studio",
-      "color": "from-[#012949] to-[#018A7A]",
+      "color": "from-cyan-600 to-teal-700",
       "sourceType": "url",
       "category": "Operasional"
     }
