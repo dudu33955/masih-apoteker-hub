@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto-Generator Surat Pesanan (SP) - PT Millennium Pharmacon International Tbk</title>
+
+  <!-- Google Fonts: Inter untuk UI & Tinos/Times-like fallback untuk dokumen formal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            doc: ['Arial', 'Helvetica', 'sans-serif'],
+          },
+          colors: {
+            mpi: {
+              blue: '#1e3a8a',
+              red: '#c8102e',
+              light: '#eff6ff',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- PDF.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- SheetJS (xlsx) via CDN untuk import/export Master Obat Excel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    /* Styling khusus dokumen A4 & Print */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Kertas A4 di layar */
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      margin: 0 auto 24px auto;
+      padding: 12mm 14mm 14mm 14mm;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000000;
+      position: relative;
+      box-sizing: border-box;
+    }
+
+    /* Tabel resmi SP persis sampel - tepat 7 kolom tanpa kolom kosong di kanan */
+    .sp-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 9pt;
+      margin-top: 6px;
+      margin-bottom: 14px;
+    }
+    .sp-table th,
+    .sp-table td {
+      border: 1px solid #000000;
+      padding: 5px 5px;
+      vertical-align: middle;
+      line-height: 1.28;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    .sp-table th {
+      font-weight: 700;
+      text-align: center;
+      background-color: #ffffff;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* Media Print: Sembunyikan UI, cetak hanya lembar A4 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 210mm !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area-wrapper {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+      .a4-sheet {
+        width: 210mm !important;
+        min-height: 296mm !important;
+        height: 296mm !important;
+        margin: 0 !important;
+        padding: 12mm 14mm 12mm 14mm !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .a4-sheet:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+    }
+
+    /* Responsif skala preview A4 di layar kecil */
+    @media screen and (max-width: 900px) {
+      .a4-scale-container {
+        overflow-x: auto;
+        padding-bottom: 16px;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Top Navbar -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-9 rounded-full bg-gradient-to-b from-slate-200 via-slate-400 to-slate-600 flex items-center justify-center shadow-inner border border-slate-400">
+          <span class="font-black text-red-700 text-sm tracking-tighter" style="text-shadow: 0 1px 0 rgba(255,255,255,0.7);">MPI</span>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Auto-Generator Surat Pesanan (SP)</h1>
+          <p class="text-xs text-slate-500">PT Millennium Pharmacon International Tbk • Cabang Kediri • Dibuat oleh <span class="font-semibold text-blue-900">Apt. Muhamad Andriyanto Firdaus, S.Farm</span></p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs & Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200">
+          <button onclick="switchMainTab('preview')" id="tab-btn-preview" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-blue-900 shadow-sm transition">
+            📄 Pratinjau & Editor SP
+          </button>
+          <button onclick="switchMainTab('master')" id="tab-btn-master" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            💊 Master Obat (<span id="master-count-badge">70</span>)
+          </button>
+          <button onclick="switchMainTab('settings')" id="tab-btn-settings" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            ⚙️ Data Apoteker & PBF
+          </button>
+        </div>
+
+        <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition" title="Upload gambar logo resmi MPI (PNG/JPG)">
+          <input type="file" id="logo-upload-input" accept="image/*" class="hidden" onchange="handleLogoUpload(event)" />
+          <span>🖼️ Logo MPI</span>
+        </label>
+
+        <button onclick="triggerPrint()" id="btn-print-all" disabled class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          Cetak Semua SP / PDF (<span id="valid-sp-count">0</span>)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TAB 1: PREVIEW & EDITOR SP -->
+  <main id="view-preview" class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Sidebar Kiri: Upload & Daftar Halaman ASR + Editor Cocoklogi -->
+    <aside class="no-print lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+      
+      <!-- Upload Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center text-xs font-bold">1</span>
+            Upload File PDF ASR
+          </h2>
+          <button onclick="loadDemoSampleASR()" class="text-xs font-semibold text-blue-700 hover:text-blue-900 underline">
+            Muat Contoh ASR (7 Hal)
+          </button>
+        </div>
+
+        <label id="dropzone" class="mt-2 flex flex-col items-center justify-center border-2 border-dashed border-blue-300 hover:border-blue-600 bg-blue-50/50 hover:bg-blue-50 rounded-xl p-5 cursor-pointer transition text-center">
+          <input type="file" id="pdf-upload-input" accept="application/pdf" class="hidden" onchange="handlePdfFileSelect(event)" />
+          <div class="w-11 h-11 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center mb-2">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+          </div>
+          <p class="text-sm font-semibold text-slate-800">Klik atau seret file PDF ASR ke sini</p>
+          <p class="text-xs text-slate-500 mt-1">Otomatis deteksi Prekursor, OOT, Psikotropika (OKT) & skip Reguler</p>
+        </label>
+
+        <div id="upload-status-bar" class="hidden mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+          <div class="truncate pr-2">
+            <span class="font-semibold text-slate-700" id="uploaded-filename">file.pdf</span>
+            <span class="text-slate-500 block" id="uploaded-summary">Memproses halaman...</span>
+          </div>
+          <button onclick="document.getElementById('pdf-upload-input').click()" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-semibold text-slate-700">
+            Ganti PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Ringkasan Scan Per Halaman ASR -->
+      <div id="scan-log-card" class="hidden bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center text-xs font-bold">2</span>
+            Hasil Scan Halaman ASR
+          </h2>
+          <div class="flex gap-1.5 text-[11px] font-semibold">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800" id="badge-valid-pages">0 SP</span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700" id="badge-skipped-pages">0 Skip</span>
+          </div>
+        </div>
+
+        <div id="pages-list-container" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <!-- Item daftar halaman akan diisi JS -->
+        </div>
+      </div>
+
+      <!-- Editor Item & Cocoklogi Master Obat untuk SP Terpilih -->
+      <div id="sp-editor-card" class="hidden bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center text-xs font-bold">3</span>
+              Editor & Cocoklogi SP Aktif
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="editor-sp-subtitle">Halaman 1 • No. SP: -</p>
+          </div>
+          <button onclick="addManualItemToActiveSP()" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold transition">
+            + Tambah Baris
+          </button>
+        </div>
+
+        <!-- Metadata SP Aktif (Nomor SP, Kategori, Tanggal) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nomor SP</label>
+            <input type="text" id="edit-sp-number" oninput="updateActiveSPMeta('noSP', this.value)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-medium focus:outline-none focus:border-blue-600" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis SP</label>
+            <select id="edit-sp-type" onchange="updateActiveSPMeta('categoryKey', this.value)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-medium focus:outline-none focus:border-blue-600">
+              <option value="PREKURSOR">Prekursor Farmasi</option>
+              <option value="OOT">Obat-Obat Tertentu (OOT)</option>
+              <option value="PSIKOTROPIKA">Psikotropika (OKT)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Surat Pesanan (Format SP)</label>
+            <input type="text" id="edit-sp-date" oninput="updateActiveSPMeta('tanggalSP', this.value)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-medium focus:outline-none focus:border-blue-600" />
+          </div>
+        </div>
+
+        <!-- Daftar Item Obat pada SP Aktif -->
+        <div id="editor-items-container" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+          <!-- Item editor cards -->
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Area Utama Kanan: Live Preview Dokumen A4 -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col">
+      <!-- Bar Kontrol Preview -->
+      <div class="no-print bg-white rounded-2xl border border-slate-200 px-4 py-3 mb-4 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Pratinjau Dokumen A4</span>
+          <span id="preview-filter-label" class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 text-xs font-semibold">Menampilkan Semua SP Valid</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="setPreviewMode('all')" id="btn-mode-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-900 text-white transition">
+            Semua SP (<span id="count-mode-all">0</span>)
+          </button>
+          <button onclick="setPreviewMode('single')" id="btn-mode-single" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            Hanya SP Terpilih
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty State sebelum upload -->
+      <div id="empty-preview-state" class="no-print bg-white rounded-2xl border border-slate-200 p-10 text-center flex flex-col items-center justify-center min-h-[520px] shadow-sm">
+        <div class="w-16 h-16 rounded-2xl bg-blue-50 text-blue-800 flex items-center justify-center mb-4 border border-blue-100">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-slate-800">Belum Ada Surat Pesanan yang Dibuat</h3>
+        <p class="text-sm text-slate-500 max-w-md mt-1.5">
+          Silakan unggah file PDF <strong>ASR (Additional Stock Request)</strong> di panel kiri. Sistem akan otomatis membaca setiap halaman, memfilter tipe <strong>Prekursor</strong>, <strong>OOT</strong>, dan <strong>Psikotropika (OKT)</strong>, serta mencocokkannya dengan Master Obat.
+        </p>
+        <button onclick="loadDemoSampleASR()" class="mt-5 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold shadow-sm transition">
+          Coba Simulasi dengan Data ASR 14-12-2026 (7 Halaman)
+        </button>
+      </div>
+
+      <!-- Wrapper Kertas A4 yang akan dicetak -->
+      <div id="print-area-wrapper" class="a4-scale-container">
+        <!-- Lembar-lembar .a4-sheet dirender di sini -->
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 2: DATABASE MASTER OBAT -->
+  <section id="view-master" class="hidden no-print flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Database Master Obat (PPO Master)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Tersinkronisasi otomatis ke Cloud Database (Neon) sehingga perubahan langsung muncul di semua pengguna.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="syncMasterFromCloud(true)" class="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold border border-blue-200 flex items-center gap-1.5 transition" title="Ambil data terbaru dari server Neon">
+            🔄 Sync Cloud
+          </button>
+          <label class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-sm flex items-center gap-1.5 transition">
+            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportMasterExcel(event)" />
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Import Excel (.xlsx)
+          </label>
+          <button onclick="exportMasterExcel()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-300 flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Export Excel
+          </button>
+          <button onclick="resetDefaultMaster()" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold border border-amber-200 transition">
+            Reset Default (70 Item)
+          </button>
+        </div>
+      </div>
+
+      <!-- Form Tambah Obat Baru -->
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 my-4 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+        <input type="text" id="new-master-nama" placeholder="Nama Obat (mis: Lanos Drops)" class="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600" />
+        <input type="text" id="new-master-zat" placeholder="Zat Aktif (mis: Pseudoefedrin HCL 7,5 mg)" class="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600" />
+        <input type="text" id="new-master-bentuk" placeholder="Bentuk & Kekuatan (mis: 7,5 mg/0,8 ml)" class="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600" />
+        <input type="text" id="new-master-satuan" placeholder="Satuan (mis: Botol/15 ml)" class="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600" />
+        <button onclick="addNewMasterRow()" class="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold transition">
+          + Tambah ke Master
+        </button>
+      </div>
+
+      <!-- Search Filter -->
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <input type="text" id="master-search-input" oninput="renderMasterTable()" placeholder="Cari nama obat atau zat aktif di master..." class="w-full sm:w-80 px-3.5 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-600" />
+        <span class="text-xs text-slate-500" id="master-showing-label">Menampilkan 70 item</span>
+      </div>
+
+      <!-- Tabel Master -->
+      <div class="overflow-x-auto rounded-xl border border-slate-200 max-h-[540px] overflow-y-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-3 font-bold w-12">No</th>
+              <th class="py-2.5 px-3 font-bold">Nama Obat</th>
+              <th class="py-2.5 px-3 font-bold">Zat Aktif</th>
+              <th class="py-2.5 px-3 font-bold">Bentuk & Kekuatan Sediaan</th>
+              <th class="py-2.5 px-3 font-bold">Satuan</th>
+              <th class="py-2.5 px-3 font-bold text-center w-24">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="master-table-body" class="divide-y divide-slate-100">
+            <!-- Rows diisi via JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: PENGATURAN APOTEKER & PBF -->
+  <section id="view-settings" class="hidden no-print flex-1 max-w-[900px] w-full mx-auto px-4 sm:px-6 py-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Pengaturan Identitas Apoteker & PBF</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Nilai ini akan otomatis tampil pada seluruh lembar Surat Pesanan (SP).</p>
+            <p class="text-[11px] text-blue-900 font-medium mt-1">Pembuat Aplikasi: Apt. Muhamad Andriyanto Firdaus, S.Farm</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="resetDefaultSettings()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition">
+              Reset Default
+            </button>
+            <button type="button" onclick="saveSettingsFromForm(true)" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              Simpan Data Apoteker & PBF
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="md:col-span-2 pt-2 border-t border-slate-100 font-bold text-sm text-blue-900">Kode Dokumen Pojok Kanan Atas per Jenis SP</div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Kode Form Prekursor Farmasi</label>
+          <input type="text" id="set-kode-prekursor" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Kode Form Obat-Obat Tertentu (OOT)</label>
+          <input type="text" id="set-kode-oot" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block font-semibold text-slate-700 mb-1">Kode Form Psikotropika</label>
+          <input type="text" id="set-kode-psikotropika" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <div class="md:col-span-2 pt-2 border-t border-slate-100 font-bold text-sm text-blue-900">Identitas Logo Resmi MPI</div>
+        <div class="md:col-span-2 flex flex-wrap items-center justify-between gap-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center gap-3">
+            <div id="settings-logo-preview" class="h-14 px-2 bg-white rounded-lg border border-slate-200 flex items-center justify-center"></div>
+            <div>
+              <div class="font-semibold text-slate-800">Logo Surat Pesanan (Kiri Atas)</div>
+              <div id="settings-logo-status" class="text-[11px] text-slate-500">Menggunakan logo vektor resmi MPI bawaan</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-semibold cursor-pointer transition">
+              <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)" />
+              Upload File Logo
+            </label>
+            <button type="button" onclick="resetCustomLogo()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold transition">
+              Gunakan Bawaan
+            </button>
+          </div>
+        </div>
+
+        <div class="md:col-span-2 pt-2 border-t border-slate-100 font-bold text-sm text-blue-900">Data Apoteker Penanggung Jawab</div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Kode Form Default (Fallback)</label>
+          <input type="text" id="set-kode-form" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Kota Penerbitan SP</label>
+          <input type="text" id="set-kota" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap Apoteker (Header)</label>
+          <input type="text" id="set-apoteker-nama" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Nama Apoteker di Tanda Tangan</label>
+          <input type="text" id="set-apoteker-ttd" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Jabatan</label>
+          <input type="text" id="set-jabatan" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Nomor SIKA / SIP-SIK</label>
+          <input type="text" id="set-sika" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">No. Telp Apoteker</label>
+          <input type="text" id="set-telp-apoteker" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <div class="md:col-span-2 pt-2 border-t border-slate-100 font-bold text-sm text-blue-900">Data PBF Tujuan (Kantor Pusat)</div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Nama PBF Tujuan</label>
+          <input type="text" id="set-pusat-nama" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Telpon Kantor Pusat</label>
+          <input type="text" id="set-pusat-telp" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block font-semibold text-slate-700 mb-1">Alamat Kantor Pusat</label>
+          <input type="text" id="set-pusat-alamat" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <div class="md:col-span-2 pt-2 border-t border-slate-100 font-bold text-sm text-blue-900">Data PBF Pemesan (Cabang)</div>
+        <div class="md:col-span-2">
+          <label class="block font-semibold text-slate-700 mb-1">Nama PBF Cabang</label>
+          <input type="text" id="set-cabang-nama" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Alamat Kantor Cabang</label>
+          <input type="text" id="set-cabang-kantor" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Alamat Gudang Cabang</label>
+          <input type="text" id="set-cabang-gudang" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Nomor Ijin PBF</label>
+          <input type="text" id="set-izin-pbf" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">No. Sertifikat CDOB</label>
+          <input type="text" id="set-cdob" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Masa Berlaku CDOB</label>
+          <input type="text" id="set-masa-berlaku" onchange="saveSettingsFromForm()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <div class="md:col-span-2 pt-4 mt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-4 rounded-xl border">
+          <div class="text-[11px] text-slate-600">
+            Klik <strong class="text-slate-800">Simpan Data Apoteker & PBF</strong> untuk menyimpan perubahan ke browser dan memperbarui pratinjau SP.
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="resetDefaultSettings()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-300 transition">
+              Reset Default
+            </button>
+            <button type="button" onclick="saveSettingsFromForm(true)" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              Simpan Data Apoteker & PBF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer Aplikasi -->
+  <footer class="no-print bg-white border-t border-slate-200 mt-auto py-3 px-4 sm:px-6 text-xs text-slate-500">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div>
+        Auto-Generator Surat Pesanan (SP) • PT Millennium Pharmacon International Tbk Cabang Kediri
+      </div>
+      <div>
+        Dibuat oleh <span class="font-semibold text-slate-800">Apt. Muhamad Andriyanto Firdaus, S.Farm</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // Konfigurasi Worker PDF.js
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // Endpoint Cloud API (Vercel + Neon) untuk Sinkronisasi Master Obat
+    const MASTER_OBAT_API_URL = "https://api-master-obat.vercel.app/api/master-obat";
+
+    // =========================================================================
+    // 1. DATA DEFAULT MASTER OBAT (70 ITEM DARI PPO MASTER.XLSX)
+    // =========================================================================
+    const DEFAULT_MASTER_OBAT = [
+      { namaObat: "Alganax 0,25 mg", zatAktif: "Alprazolam", bentukSediaan: "0,25 mg / tablet", satuan: "Box / 40's" },
+      { namaObat: "Alganax 0,5 mg", zatAktif: "Alprazolam", bentukSediaan: "0,5 mg / tablet", satuan: "Box / 40's" },
+      { namaObat: "Alganax 1 mg", zatAktif: "Alprazolam", bentukSediaan: "1 mg / tablet", satuan: "Box / 40's" },
+      { namaObat: "Zudem", zatAktif: "Zolpidem", bentukSediaan: "10 mg / tablet", satuan: "Box / 40's" },
+      { namaObat: "Midanest 5 injeksi", zatAktif: "Midazolam HCl", bentukSediaan: "5 mg / ampul", satuan: "Box / 5 amp" },
+      { namaObat: "Govotil 2 mg Tablet", zatAktif: "Haloperidol 2 mg", bentukSediaan: "2 mg / Tablet", satuan: "Box" },
+      { namaObat: "KTM", zatAktif: "Ketamin", bentukSediaan: "100 mg/ml", satuan: "Box" },
+      { namaObat: "Govotil 5 mg Tablet", zatAktif: "Haloperidol 5 mg", bentukSediaan: "5 mg / Tablet", satuan: "Box" },
+      { namaObat: "Govotil Injeksi", zatAktif: "Haloperidol 5 mg", bentukSediaan: "5 mg / mL", satuan: "Box" },
+      { namaObat: "Alerfert Syrup", zatAktif: "Pseudoefedrin HCl", bentukSediaan: "30mg/ 5ml", satuan: "Botol" },
+      { namaObat: "Alerfed Tablet", zatAktif: "Pseudoefedrin HCl", bentukSediaan: "60mg/ tablet", satuan: "Box" },
+      { namaObat: "Flutab", zatAktif: "Phenylpropanolamine HCl", bentukSediaan: "12,5mg/ tablet", satuan: "Box" },
+      { namaObat: "Hustadin Syrup", zatAktif: "Pseudoefedrin HCl", bentukSediaan: "30mg/ 5ml", satuan: "Botol" },
+      { namaObat: "Alerfed Plus Expectoran", zatAktif: "Pseudoefedrin HCl", bentukSediaan: "30mg/ 5ml", satuan: "Botol" },
+      { namaObat: "NERASIC KSS", zatAktif: "Tramadol HCl", bentukSediaan: "37,5 mg / Kaplet", satuan: "Box / 30 Tab" },
+      { namaObat: "Grafed", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30mg/ tablet", satuan: "Box" },
+      { namaObat: "GRAFED SIRUP", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30mg/60 ml", satuan: "Box" },
+      { namaObat: "Topras", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "15mg/ tablet", satuan: "Box" },
+      { namaObat: "ZOLASTIN TABLET", zatAktif: "Alprazolam 1mg", bentukSediaan: "1mg/tab", satuan: "Box/ 50 tablet" },
+      { namaObat: "Analtram", zatAktif: "Tramadol HCl", bentukSediaan: "37,5 mg / Kaplet", satuan: "Box / 30 Tab" },
+      { namaObat: "Lapisiv T", zatAktif: "Dextromethorphan HBr", bentukSediaan: "10 mg/kaplet", satuan: "Box / 100 Tab" },
+      { namaObat: "Lacoldin Sirup", zatAktif: "Phenylpropanolamine HCl", bentukSediaan: "125mg/ 5ml", satuan: "Botol / 60 mL" },
+      { namaObat: "Pseudoephedrin Drops", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "7.5mg/0.8 ml", satuan: "Botol/15 ml" },
+      { namaObat: "Lacoldin Tablet", zatAktif: "Phenylpropanolamine HCl", bentukSediaan: "12,5mg/tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "Lapifed DM Syrup", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30mg/ 5ml", satuan: "Botol / 100 mL" },
+      { namaObat: "Lapifed Expectorant", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30mg/ 5ml", satuan: "Botol" },
+      { namaObat: "Lapifed Sirup", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30mg/ 5ml", satuan: "Botol" },
+      { namaObat: "Lapifed Tablet", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "60mg/ tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "Lapisiv Sirup", zatAktif: "Phenylpropanolamine HCl", bentukSediaan: "6 mg/ 5ml", satuan: "Botol / 100 mL" },
+      { namaObat: "Lanos Drops", zatAktif: "Pseudoefedrin HCL 7,5 mg", bentukSediaan: "7,5 mg/0,8 ml", satuan: "Botol/15 ml" },
+      { namaObat: "Lanos Plus Sirup", zatAktif: "Pseudoefedrin HCL 15 mg", bentukSediaan: "15 mg/5 ml", satuan: "Botol/60 ml" },
+      { namaObat: "Proneuron", zatAktif: "Diazepam", bentukSediaan: "2 mg / Kaplet", satuan: "Box / 200's" },
+      { namaObat: "Melidox", zatAktif: "Chlordiazepoxide HCl", bentukSediaan: "5 mg / Tablet", satuan: "Box / 200's" },
+      { namaObat: "Proclozam", zatAktif: "Clobazam", bentukSediaan: "10 mg / Tablet", satuan: "Box / 100's" },
+      { namaObat: "Prazox 0.5 mg", zatAktif: "Alprazolam", bentukSediaan: "0.5 mg/ Tablet", satuan: "Box /30's" },
+      { namaObat: "Prazox 1 mg", zatAktif: "Alprazolam", bentukSediaan: "1 mg/ Tablet", satuan: "Box /30's" },
+      { namaObat: "Prozepam Injeksi", zatAktif: "Diazepam", bentukSediaan: "10 mg / Ampul", satuan: "Box / 5 Amp" },
+      { namaObat: "Tugesal", zatAktif: "Tramadol HCl", bentukSediaan: "50 mg / Tablet", satuan: "Box / 30's" },
+      { namaObat: "Donexan Tablet", zatAktif: "Dextromethorphan HBr", bentukSediaan: "10 mg / Tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "Pyrexin extra", zatAktif: "Tramadol HCl", bentukSediaan: "37,5 mg / Kaplet", satuan: "Box / 30's" },
+      { namaObat: "Meprosetil", zatAktif: "Klorpromazin HCl", bentukSediaan: "100 mg / Tablet", satuan: "Botol / 200's" },
+      { namaObat: "Andonex Syr 60 mL", zatAktif: "Dextromethorphan HBr", bentukSediaan: "10 mg / 5 mL", satuan: "Botol / 60 mL" },
+      { namaObat: "Andonex Syr 100 mL", zatAktif: "Dextromethorphan HBr", bentukSediaan: "10 mg / 5 mL", satuan: "Botol / 100 mL" },
+      { namaObat: "Donexan DX Syr 60 mL", zatAktif: "Dextromethorphan HBr", bentukSediaan: "7.5 mg / 5 mL", satuan: "Botol / 60 mL" },
+      { namaObat: "Donexan DX Syr 120 mL", zatAktif: "Dextromethorphan HBr", bentukSediaan: "7.5 mg / 5 mL", satuan: "Botol / 120 mL" },
+      { namaObat: "Eflin syrup", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "60mg/ 5ml", satuan: "Botol / 60 mL" },
+      { namaObat: "Eflin tablet", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30mg/ 5ml", satuan: "Box / 100 Tab" },
+      { namaObat: "Intunal Caplet", zatAktif: "Phenylpropanolamine HCl", bentukSediaan: "12,5mg/ tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "Intunal Forte 25x4", zatAktif: "Phenylpropanolamine HCl", bentukSediaan: "15mg/ tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "Intunal Syrup 60 ml", zatAktif: "Phenylpropanolamine HCl", bentukSediaan: "3,5mg/ ml", satuan: "Botol / 60 mL" },
+      { namaObat: "Intunal Forte 10x10", zatAktif: "Phenylpropanolamine HCl", bentukSediaan: "15mg/ tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "NUFED Tablet", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "60 mg/ tablet", satuan: "Box / 50 Tab" },
+      { namaObat: "Thramed", zatAktif: "Tramadol HCl", bentukSediaan: "50 mg / Kapsul", satuan: "Box / 50 Tab" },
+      { namaObat: "Tramadol HCl", zatAktif: "Tramadol HCl", bentukSediaan: "50 mg / Kapsul", satuan: "Box" },
+      { namaObat: "Dolatram", zatAktif: "Tramadol HCl", bentukSediaan: "37,5 mg / Tablet", satuan: "Box / 30 Tab" },
+      { namaObat: "RAMAFLU KAPLET", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30mg/ tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "TERA F", zatAktif: "Phenylpropanolamin HCl", bentukSediaan: "15 mg/tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "CALORTUSIN KAPLET", zatAktif: "Phenylpropanolamin HCl", bentukSediaan: "15 mg/tablet", satuan: "Box / 100 Tab" },
+      { namaObat: "Simtram Kaplet", zatAktif: "Tramadol HCl", bentukSediaan: "37,5 mg / Kaplet", satuan: "Box / 30's" },
+      { namaObat: "Simnos Syrup", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "15mg/60mL", satuan: "Botol / 60 mL" },
+      { namaObat: "RHINOMAX", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "120 mg/Tablet", satuan: "BOX" },
+      { namaObat: "Simfed Tablet", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "60 mg/Tablet", satuan: "Box" },
+      { namaObat: "Simfed DM", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30 mg/5 ml", satuan: "Botol / 60 mL" },
+      { namaObat: "Simfed Expectorant", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30 mg/5 ml", satuan: "Botol / 60 mL" },
+      { namaObat: "Simfed Sirup", zatAktif: "Pseudoefedrin HCL", bentukSediaan: "30 mg/5 ml", satuan: "Botol / 60 mL" },
+      { namaObat: "Tramazed", zatAktif: "Tramadol HCl", bentukSediaan: "37,5 mg / Kaplet", satuan: "Box / 30 Tab" },
+      { namaObat: "NUZOLAM 1 mg", zatAktif: "Alprazolam", bentukSediaan: "1 mg / tablet", satuan: "Box / 40's" },
+      { namaObat: "Elgran 2 mg", zatAktif: "Estazolam", bentukSediaan: "2 mg / tablet", satuan: "Box / 50's" },
+      { namaObat: "Clixid", zatAktif: "Chlordiazepoxide HCl", bentukSediaan: "5 mg / tablet", satuan: "Box / 100's" },
+      { namaObat: "Nusomia", zatAktif: "ZOLPIDEM TARTRATE", bentukSediaan: "10 mg / tablet", satuan: "Box / 30's" }
+    ];
+
+    // =========================================================================
+    // 2. KONFIGURASI DEFAULT IDENTITAS APOTEKER & PBF CABANG KEDIRI
+    // =========================================================================
+    const DEFAULT_SETTINGS = {
+      kodeForm: "F/CBG/045-03",
+      kodeFormPrekursor: "F/CBG/045-03",
+      kodeFormOOT: "F/CBG/068-02",
+      kodeFormPsikotropika: "F/CBG/002-04",
+      kota: "Kediri",
+      apotekerNama: "Apt. Muhamad Andriyanto Firdaus, S.Farm",
+      apotekerTtd: "Apt. Muhamad Andriyanto F, S.Farm",
+      jabatan: "Apoteker Penanggung Jawab",
+      sika: "503/0323/SIP-SIK/419.104/2026",
+      telpApoteker: "085354109632",
+      pusatNama: "PT.Millennium Pharmacon International Tbk (Kantor Pusat)",
+      pusatAlamat: "JL. Raya Kampung Setu No. 28 B-1, RT 014 RW 002, Kel. Bintarajaya, Kec. Bekasi Barat Kota Bekasi, Jawa Barat",
+      pusatTelp: "021-29844921/081513611935",
+      cabangNama: "PT.Millenium Pharmacon International Tbk Cabang Kediri",
+      cabangKantor: "JL. Masjid Al-Huda No. 4 Ngadirejo Kediri",
+      cabangGudang: "JL. Masjid Al-Huda No. 4 Ngadirejo Kediri",
+      izinPbf: "81201088422390024",
+      cdob: "CDOB3994/R/4-6723/11/2025",
+      masaBerlaku: "21 April 2031"
+    };
+
+    // Mapping Kontekstual Jenis Surat Pesanan
+    const SP_CATEGORY_CONFIG = {
+      PREKURSOR: {
+        key: "PREKURSOR",
+        labelShort: "Prekursor",
+        judulKapital: "PREKURSOR FARMASI",
+        jenisTitle: "Prekursor Farmasi",
+        jenisPenutup: "Prekursor",
+        badgeClass: "bg-amber-100 text-amber-800 border-amber-200"
+      },
+      OOT: {
+        key: "OOT",
+        labelShort: "OOT",
+        judulKapital: "OBAT-OBAT TERTENTU",
+        jenisTitle: "Obat-Obat Tertentu",
+        jenisPenutup: "Obat-Obat Tertentu",
+        badgeClass: "bg-purple-100 text-purple-800 border-purple-200"
+      },
+      PSIKOTROPIKA: {
+        key: "PSIKOTROPIKA",
+        labelShort: "Psikotropika",
+        judulKapital: "PSIKOTROPIKA",
+        jenisTitle: "Psikotropika",
+        jenisPenutup: "Psikotropika",
+        badgeClass: "bg-rose-100 text-rose-800 border-rose-200"
+      }
+    };
+
+    // State Global Aplikasi
+    let masterObatList = [];
+    let appSettings = { ...DEFAULT_SETTINGS };
+    let customLogoDataUrl = "";
+    let scannedPages = []; // Semua halaman hasil scan (baik valid maupun skipped)
+    let activePageIndex = -1; // Index di scannedPages yang sedang diedit
+    let previewMode = 'all'; // 'all' atau 'single'
+
+    // =========================================================================
+    // 3. INISIALISASI, LOCALSTORAGE & CLOUD SYNC (NEON + VERCEL)
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadMasterFromStorage();
+      loadSettingsFromStorage();
+      loadCustomLogoFromStorage();
+      setupDragAndDrop();
+      renderMasterTable();
+      populateSettingsForm();
+      renderLogoSettingsPreview();
+      await syncMasterFromCloud(false);
+    });
+
+    // Otomatis refresh Master Obat dari Cloud saat tab browser kembali aktif
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        syncMasterFromCloud(false);
+      }
+    });
+
+    function setupDragAndDrop() {
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('pdf-upload-input');
+      if (!dropzone || !fileInput) return;
+
+      ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.add('border-blue-600', 'bg-blue-100/70');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.remove('border-blue-600', 'bg-blue-100/70');
+        });
+      });
+
+      dropzone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer?.files;
+        if (!files || files.length === 0) return;
+        const pdfFile = Array.from(files).find(f =>
+          f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+        );
+        if (!pdfFile) {
+          showToast("Harap seret file berformat PDF (.pdf).", "error");
+          return;
+        }
+        processPdfAsrFile(pdfFile);
+      });
+    }
+
+    function handlePdfFileSelect(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      processPdfAsrFile(file);
+      event.target.value = '';
+    }
+
+    async function processPdfAsrFile(file) {
+      if (!window.pdfjsLib) {
+        showToast("Library PDF.js belum termuat. Periksa koneksi internet lalu muat ulang.", "error");
+        return;
+      }
+
+      document.getElementById('upload-status-bar').classList.remove('hidden');
+      document.getElementById('uploaded-filename').textContent = file.name;
+      document.getElementById('uploaded-summary').textContent = "Membaca dan memindai halaman PDF...";
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const totalPages = pdfDoc.numPages;
+        const parsedPages = [];
+
+        for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+          document.getElementById('uploaded-summary').textContent = `Memindai halaman ${pageNum} dari ${totalPages}...`;
+          const page = await pdfDoc.getPage(pageNum);
+          const textContent = await page.getTextContent();
+          const parsedPage = parseAsrPageFromTextItems(textContent.items || [], pageNum);
+          parsedPages.push(parsedPage);
+        }
+
+        scannedPages = parsedPages;
+        const validCount = scannedPages.filter(p => !p.skipped).length;
+        const skippedCount = scannedPages.filter(p => p.skipped).length;
+
+        document.getElementById('uploaded-summary').textContent =
+          `${totalPages} halaman dipindai • ${validCount} SP dibuat, ${skippedCount} dilewati`;
+
+        initializeAfterScan();
+        showToast(`PDF "${file.name}" selesai diproses (${validCount} SP valid).`, "success");
+      } catch (err) {
+        console.error("Gagal memproses PDF ASR:", err);
+        document.getElementById('uploaded-summary').textContent = "Gagal membaca file PDF.";
+        showToast("Terjadi kesalahan saat membaca file PDF ASR.", "error");
+      }
+    }
+
+    function normalizeDrugText(str) {
+      return String(str || "")
+        .toLowerCase()
+        .replace(/\b(tab|tablet)\b/g, "tablet")
+        .replace(/\b(kap|kaplet)\b/g, "kaplet")
+        .replace(/\b(syr|sirup|syrup)\b/g, "sirup")
+        .replace(/\b(inj|injeksi)\b/g, "injeksi")
+        .replace(/(\d+)[,.](\d+)/g, "$1,$2")
+        .replace(/[^a-z0-9,]+/g, " ")
+        .trim();
+    }
+
+    function extractDosageNumbers(str) {
+      const matches = String(str || "").match(/\d+(?:[.,]\d+)?/g) || [];
+      return matches.map(m => m.replace(",", "."));
+    }
+
+    function levenshteinSimilarity(a, b) {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      const m = a.length;
+      const n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + cost
+          );
+        }
+      }
+      const dist = dp[m][n];
+      return Math.max(0, 1 - dist / Math.max(m, n));
+    }
+
+    function findBestMasterMatch(asrDrugName) {
+      if (!masterObatList.length) return { master: null, score: 0 };
+
+      const normQuery = normalizeDrugText(asrDrugName);
+      const queryDosages = extractDosageNumbers(asrDrugName);
+
+      let bestMaster = null;
+      let bestScore = 0;
+
+      for (const master of masterObatList) {
+        const normMaster = normalizeDrugText(master.namaObat);
+        const masterDosages = extractDosageNumbers(`${master.namaObat} ${master.bentukSediaan} ${master.zatAktif}`);
+
+        let score = levenshteinSimilarity(normQuery, normMaster) * 100;
+
+        if (normMaster.includes(normQuery) || normQuery.includes(normMaster)) {
+          score = Math.max(score, 85);
+        }
+
+        if (queryDosages.length > 0 && masterDosages.length > 0) {
+          const hasExactDose = queryDosages.some(qd => masterDosages.includes(qd));
+          if (hasExactDose) {
+            score = Math.min(100, score + 15);
+          } else {
+            score = Math.max(0, score - 25);
+          }
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestMaster = master;
+        }
+      }
+
+      return {
+        master: bestMaster,
+        score: Math.round(bestScore)
+      };
+    }
+
+    function formatTanggalSP(rawDateStr) {
+      const kota = (appSettings && appSettings.kota) ? appSettings.kota : "Kediri";
+      if (!rawDateStr) {
+        const now = new Date();
+        const bulanList = [
+          "JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI",
+          "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"
+        ];
+        return `${kota}, ${now.getDate()} ${bulanList[now.getMonth()]} ${now.getFullYear()}`;
+      }
+
+      const monthMap = {
+        january: "JANUARI", jan: "JANUARI", januari: "JANUARI",
+        february: "FEBRUARI", feb: "FEBRUARI", februari: "FEBRUARI",
+        march: "MARET", mar: "MARET", maret: "MARET",
+        april: "APRIL", apr: "APRIL",
+        may: "MEI", mei: "MEI",
+        june: "JUNI", jun: "JUNI", juni: "JUNI",
+        july: "JULI", jul: "JULI", juli: "JULI",
+        august: "AGUSTUS", aug: "AGUSTUS", agustus: "AGUSTUS",
+        september: "SEPTEMBER", sep: "SEPTEMBER", sept: "SEPTEMBER",
+        october: "OKTOBER", oct: "OKTOBER", oktober: "OKTOBER",
+        november: "NOVEMBER", nov: "NOVEMBER", november: "NOVEMBER",
+        december: "DESEMBER", dec: "DESEMBER", desember: "DESEMBER", des: "DESEMBER"
+      };
+
+      const cleaned = rawDateStr.trim().replace(/\s+/g, "-");
+      const parts = cleaned.split(/[-/]/);
+      if (parts.length === 3) {
+        const day = parseInt(parts[0], 10);
+        const monthRaw = parts[1].toLowerCase();
+        let monthLabel = monthMap[monthRaw];
+        if (!monthLabel && /^\d{1,2}$/.test(monthRaw)) {
+          const mIdx = parseInt(monthRaw, 10) - 1;
+          if (mIdx >= 0 && mIdx < 12) {
+            monthLabel = [
+              "JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI",
+              "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"
+            ][mIdx];
+          }
+        }
+        const year = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
+        if (!isNaN(day) && monthLabel && year) {
+          return `${kota}, ${day} ${monthLabel} ${year}`;
+        }
+      }
+
+      return `${kota}, ${rawDateStr.toUpperCase()}`;
+    }
+
+    function angkaKeTerbilang(num) {
+      const n = Math.floor(Number(num) || 0);
+      if (n === 0) return "NOL";
+
+      const satuan = ["", "SATU", "DUA", "TIGA", "EMPAT", "LIMA", "ENAM", "TUJUH", "DELAPAN", "SEMBILAN"];
+
+      function terbilangRatusan(val) {
+        let hasil = "";
+        const ratus = Math.floor(val / 100);
+        const sisa = val % 100;
+
+        if (ratus === 1) {
+          hasil += "SERATUS ";
+        } else if (ratus > 1) {
+          hasil += `${satuan[ratus]} RATUS `;
+        }
+
+        if (sisa < 10) {
+          if (sisa > 0) hasil += `${satuan[sisa]} `;
+        } else if (sisa === 10) {
+          hasil += "SEPULUH ";
+        } else if (sisa === 11) {
+          hasil += "SEBELAS ";
+        } else if (sisa < 20) {
+          hasil += `${satuan[sisa - 10]} BELAS `;
+        } else {
+          const puluh = Math.floor(sisa / 10);
+          const ones = sisa % 10;
+          hasil += `${satuan[puluh]} PULUH `;
+          if (ones > 0) hasil += `${satuan[ones]} `;
+        }
+
+        return hasil.trim();
+      }
+
+      let result = "";
+      let rem = n;
+
+      if (rem >= 1000000000) {
+        const milyar = Math.floor(rem / 1000000000);
+        result += `${terbilangRatusan(milyar)} MILYAR `;
+        rem %= 1000000000;
+      }
+      if (rem >= 1000000) {
+        const juta = Math.floor(rem / 1000000);
+        result += `${terbilangRatusan(juta)} JUTA `;
+        rem %= 1000000;
+      }
+      if (rem >= 1000) {
+        const ribu = Math.floor(rem / 1000);
+        if (ribu === 1) {
+          result += "SERIBU ";
+        } else {
+          result += `${terbilangRatusan(ribu)} RIBU `;
+        }
+        rem %= 1000;
+      }
+      if (rem > 0) {
+        result += terbilangRatusan(rem);
+      }
+
+      return result.trim();
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styleMap = {
+        success: "bg-emerald-900 text-emerald-50 border-emerald-700",
+        error: "bg-rose-900 text-rose-50 border-rose-700",
+        warning: "bg-amber-900 text-amber-50 border-amber-700",
+        info: "bg-slate-900 text-slate-50 border-slate-700"
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-3 rounded-xl border shadow-lg text-xs font-semibold transition-all duration-300 ${styleMap[type] || styleMap.info}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(8px)";
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function loadMasterFromStorage() {
+      try {
+        const saved = localStorage.getItem('mpi_sp_master_obat_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            masterObatList = parsed;
+          } else {
+            masterObatList = [...DEFAULT_MASTER_OBAT];
+          }
+        } else {
+          masterObatList = [...DEFAULT_MASTER_OBAT];
+        }
+      } catch (e) {
+        masterObatList = [...DEFAULT_MASTER_OBAT];
+      }
+      updateMasterCountUI();
+    }
+
+    function saveMasterToStorage(syncToCloud = true) {
+      try {
+        localStorage.setItem('mpi_sp_master_obat_v1', JSON.stringify(masterObatList));
+      } catch (e) {
+        console.warn("Gagal menyimpan master ke localStorage:", e);
+      }
+      updateMasterCountUI();
+      if (syncToCloud) {
+        pushMasterToCloud();
+      }
+    }
+
+    async function syncMasterFromCloud(showSuccessToast = false) {
+      if (!MASTER_OBAT_API_URL || MASTER_OBAT_API_URL.includes("GANTI-DENGAN-LINK")) return;
+      try {
+        const res = await fetch(MASTER_OBAT_API_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const rows = Array.isArray(data.items) ? data.items : [];
+
+        if (rows.length > 0) {
+          masterObatList = rows.map(r => ({
+            namaObat: String(r.nama_obat || "").trim(),
+            zatAktif: String(r.zat_aktif || "").trim(),
+            bentukSediaan: String(r.bentuk_sediaan || "-").trim(),
+            satuan: String(r.satuan || "Box").trim()
+          }));
+          saveMasterToStorage(false);
+          renderMasterTable();
+          if (showSuccessToast) showToast("Master Obat diperbarui dari server Neon.", "success");
+        } else if (masterObatList.length > 0) {
+          await pushMasterToCloud();
+        }
+      } catch (err) {
+        console.warn("Mode offline / gagal sync Master Obat:", err);
+        if (showSuccessToast) {
+          showToast("Gagal terhubung ke server Neon. Menggunakan data lokal.", "warning");
+        }
+      }
+    }
+
+    async function pushMasterToCloud() {
+      if (!MASTER_OBAT_API_URL || MASTER_OBAT_API_URL.includes("GANTI-DENGAN-LINK")) return;
+      try {
+        const res = await fetch(MASTER_OBAT_API_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: masterObatList.map(m => ({
+              nama_obat: m.namaObat,
+              zat_aktif: m.zatAktif,
+              bentuk_sediaan: m.bentukSediaan,
+              satuan: m.satuan
+            }))
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch (err) {
+        console.error("Gagal kirim Master Obat ke Neon:", err);
+        showToast("Tersimpan lokal, tapi gagal update ke server Neon.", "warning");
+      }
+    }
+
+    function updateMasterCountUI() {
+      const badge = document.getElementById('master-count-badge');
+      if (badge) badge.textContent = masterObatList.length;
+    }
+
+    function loadSettingsFromStorage() {
+      try {
+        const saved = localStorage.getItem('mpi_sp_settings_v1');
+        if (saved) {
+          appSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(saved) };
+        }
+      } catch (e) {
+        appSettings = { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    function saveSettingsToStorage() {
+      try {
+        localStorage.setItem('mpi_sp_settings_v1', JSON.stringify(appSettings));
+      } catch (e) {}
+    }
+
+    function loadCustomLogoFromStorage() {
+      try {
+        const savedLogo = localStorage.getItem('mpi_sp_custom_logo_v1');
+        if (savedLogo) {
+          customLogoDataUrl = savedLogo;
+        }
+      } catch (e) {
+        customLogoDataUrl = "";
+      }
+    }
+
+    function handleLogoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast("Harap pilih file gambar logo (PNG, JPG, WebP).", "error");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const resultUrl = e.target.result;
+        if (typeof resultUrl !== 'string') return;
+        customLogoDataUrl = resultUrl;
+        try {
+          localStorage.setItem('mpi_sp_custom_logo_v1', customLogoDataUrl);
+        } catch (err) {
+          showToast("Logo terpasang untuk sesi ini (ukuran file besar untuk localStorage).", "warning");
+        }
+        renderLogoSettingsPreview();
+        renderAllSPDocuments();
+        showToast("Logo resmi MPI berhasil diperbarui pada Surat Pesanan!", "success");
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function resetCustomLogo() {
+      customLogoDataUrl = "";
+      try {
+        localStorage.removeItem('mpi_sp_custom_logo_v1');
+      } catch (e) {}
+      renderLogoSettingsPreview();
+      renderAllSPDocuments();
+      showToast("Kembali menggunakan logo vektor resmi MPI bawaan.", "info");
+    }
+
+    function renderLogoHeaderHTML(isPreviewThumbnail = false) {
+      if (customLogoDataUrl) {
+        const maxH = isPreviewThumbnail ? "46px" : "56px";
+        return `
+          <img
+            src="${customLogoDataUrl}"
+            alt="Logo PT Millennium Pharmacon International Tbk"
+            style="max-height: ${maxH}; max-width: 240px; width: auto; height: auto; object-fit: contain; display: block;"
+          />
+        `;
+      }
+
+      const svgW = isPreviewThumbnail ? 165 : 210;
+      const svgH = isPreviewThumbnail ? 46 : 58;
+      return `
+        <svg width="${svgW}" height="${svgH}" viewBox="0 0 320 88" xmlns="http://www.w3.org/2000/svg" style="display: block;">
+          <defs>
+            <linearGradient id="mpiRedBevel" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ff2a2a"/>
+              <stop offset="50%" stop-color="#e10613"/>
+              <stop offset="100%" stop-color="#9e0009"/>
+            </linearGradient>
+            <linearGradient id="mpiGreyRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#9ca3af"/>
+              <stop offset="50%" stop-color="#6b7280"/>
+              <stop offset="100%" stop-color="#4b5563"/>
+            </linearGradient>
+          </defs>
+          <!-- Sayap horizontal abu-abu & oval MPI -->
+          <path d="M 38 30 L 104 23 L 216 23 L 282 30 L 216 27 L 104 27 Z" fill="#8b9096"/>
+          <path d="M 38 38 L 104 45 L 216 45 L 282 38 L 216 41 L 104 41 Z" fill="#8b9096"/>
+          <ellipse cx="160" cy="34" rx="116" ry="26" fill="#f8fafc" stroke="url(#mpiGreyRing)" stroke-width="4.5"/>
+          <ellipse cx="160" cy="34" rx="108" ry="20" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+          <!-- Huruf MPI merah bevel -->
+          <text x="160" y="45" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="37" fill="url(#mpiRedBevel)" stroke="#7f1d1d" stroke-width="1.2" letter-spacing="1">MPI</text>
+          <!-- Nama PT biru -->
+          <text x="160" y="77" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="11.2" fill="#0000ff" letter-spacing="0.15">PT. MILLENNIUM PHARMACON INTERNATIONAL Tbk</text>
+        </svg>
+      `;
+    }
+
+    function renderLogoSettingsPreview() {
+      const box = document.getElementById('settings-logo-preview');
+      const status = document.getElementById('settings-logo-status');
+      if (box) box.innerHTML = renderLogoHeaderHTML(true);
+      if (status) {
+        status.textContent = customLogoDataUrl
+          ? "Menggunakan file logo kustom tersimpan"
+          : "Menggunakan logo vektor resmi MPI bawaan";
+      }
+    }
+
+    // Rekonstruksi baris berdasarkan koordinat Y & X dari PDF.js
+    function parseAsrPageFromTextItems(items, pageNum) {
+      const rows = [];
+      const sortedItems = [...items].sort((a, b) => {
+        const yDiff = b.transform[5] - a.transform[5];
+        if (Math.abs(yDiff) > 4.5) return yDiff;
+        return a.transform[4] - b.transform[4];
+      });
+
+      sortedItems.forEach(item => {
+        const str = (item.str || "").trim();
+        if (!str) return;
+        const x = item.transform[4];
+        const y = item.transform[5];
+
+        let targetRow = rows.find(r => Math.abs(r.y - y) <= 4.5);
+        if (!targetRow) {
+          targetRow = { y, cells: [] };
+          rows.push(targetRow);
+        }
+        targetRow.cells.push({ x, str });
+      });
+
+      rows.forEach(r => r.cells.sort((a, b) => a.x - b.x));
+
+      const lineStrings = rows.map(r => r.cells.map(c => c.str).join(' '));
+      const fullText = lineStrings.join('\n');
+
+      let noASR = "";
+      const noAsrMatch = fullText.match(/No\.?\s*ASR\s*:\s*([A-Za-z0-9\/\-\.]+)/i);
+      if (noAsrMatch) {
+        noASR = noAsrMatch[1].replace(/,+$/, '').trim();
+      }
+
+      let rawTypeASR = "Tidak Diketahui";
+      const typeMatch = fullText.match(/Type\s*ASR\s*:\s*([A-Za-z0-9\-\s]+?)(?:\n|Ratio|Header|Tanggal|$)/i);
+      if (typeMatch) {
+        rawTypeASR = typeMatch[1].replace(/:/g, '').trim();
+      } else {
+        const typeRowIdx = lineStrings.findIndex(l => /Type\s*ASR/i.test(l));
+        if (typeRowIdx !== -1) {
+          const afterColon = lineStrings[typeRowIdx].split(':')[1];
+          if (afterColon && afterColon.trim()) {
+            rawTypeASR = afterColon.trim();
+          } else if (lineStrings[typeRowIdx + 1]) {
+            rawTypeASR = lineStrings[typeRowIdx + 1].replace(/:/g, '').trim();
+          }
+        }
+      }
+
+      const typeUpper = rawTypeASR.toUpperCase();
+      let categoryKey = null;
+      if (typeUpper.includes('PREKURSOR')) {
+        categoryKey = 'PREKURSOR';
+      } else if (typeUpper.includes('OOT') || typeUpper.includes('OBAT-OBAT TERTENTU') || typeUpper.includes('OBAT OBAT TERTENTU')) {
+        categoryKey = 'OOT';
+      } else if (typeUpper.includes('OKT') || typeUpper.includes('PSIKOTROPIKA')) {
+        categoryKey = 'PSIKOTROPIKA';
+      }
+
+      let rawTanggalASR = "";
+      const tglMatch = fullText.match(/(\d{1,2}[\-\/\s](?:January|February|March|April|May|June|July|August|September|October|November|December|Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{1,2})[\-\/\s]\d{2,4})/i);
+      if (tglMatch) {
+        rawTanggalASR = tglMatch[1].trim();
+      }
+
+      if (!categoryKey) {
+        return {
+          pageNum,
+          skipped: true,
+          rawTypeASR,
+          noASR: noASR || `Halaman ${pageNum}`,
+          rawTanggalASR,
+          items: []
+        };
+      }
+
+      const extractedItems = extractItemsFromTableRows(rows);
+
+      return {
+        pageNum,
+        skipped: false,
+        rawTypeASR,
+        categoryKey,
+        noSP: noASR || `SP-HAL-${pageNum}`,
+        rawTanggalASR,
+        tanggalSP: formatTanggalSP(rawTanggalASR),
+        items: extractedItems
+      };
+    }
+
+    function parseIndoNumber(str) {
+      if (!str) return NaN;
+      const cleaned = str.replace(/[^0-9]/g, '');
+      return cleaned ? parseInt(cleaned, 10) : NaN;
+    }
+
+    function extractItemsFromTableRows(rows) {
+      let headerIdx = -1;
+      let footerIdx = rows.length;
+
+      for (let i = 0; i < rows.length; i++) {
+        const line = rows[i].cells.map(c => c.str).join(' ');
+        if (/PRODUK/i.test(line) && (/UOM/i.test(line) || /QTY/i.test(line) || /HNA/i.test(line))) {
+          headerIdx = i;
+        }
+        if (headerIdx !== -1 && i > headerIdx && (/Terbilang\s*:/i.test(line) || /Total\s*ASR/i.test(line))) {
+          footerIdx = i;
+          break;
+        }
+      }
+
+      const items = [];
+      if (headerIdx === -1) return items;
+
+      const uomList = ['BOX', 'FLS', 'BTL', 'BOTOL', 'TUBE', 'STRIP', 'AMP', 'VIAL', 'PCS', 'PACK', 'KTK'];
+
+      for (let i = headerIdx + 1; i < footerIdx; i++) {
+        const cells = rows[i].cells;
+
+        let uomCellIdx = -1;
+        for (let c = 0; c < cells.length; c++) {
+          const tokenUpper = cells[c].str.toUpperCase().trim();
+          if (uomList.includes(tokenUpper)) {
+            uomCellIdx = c;
+            break;
+          }
+        }
+
+        if (uomCellIdx === -1) continue;
+
+        const leftParts = cells.slice(0, uomCellIdx).map(c => c.str.trim());
+        const filteredNameParts = [];
+
+        leftParts.forEach(part => {
+          const subTokens = part.split(/\s+/);
+          subTokens.forEach(tok => {
+            if (/^\d{1,2}$/.test(tok) && filteredNameParts.length === 0) return;
+            if (/^(?:10|0)[A-Z]\d{4}$/i.test(tok)) return;
+            filteredNameParts.push(tok);
+          });
+        });
+
+        const namaObatASR = filteredNameParts.join(' ').trim();
+        if (!namaObatASR) continue;
+
+        const rightNumbers = [];
+        cells.slice(uomCellIdx + 1).forEach(c => {
+          const parts = c.str.trim().split(/\s+/);
+          parts.forEach(p => {
+            const val = parseIndoNumber(p);
+            if (!isNaN(val)) rightNumbers.push(val);
+          });
+        });
+
+        let qtyASR = 1;
+        if (rightNumbers.length >= 3) {
+          const hna = rightNumbers[1];
+          const lastVal = rightNumbers[rightNumbers.length - 1];
+          const secondLastVal = rightNumbers[rightNumbers.length - 2];
+
+          if (hna > 0 && secondLastVal * hna === lastVal) {
+            qtyASR = secondLastVal;
+          } else {
+            let foundMathMatch = false;
+            for (let k = rightNumbers.length - 2; k >= 2; k--) {
+              if (rightNumbers[k] * hna === lastVal && rightNumbers[k] > 0) {
+                qtyASR = rightNumbers[k];
+                foundMathMatch = true;
+                break;
+              }
+            }
+            if (!foundMathMatch) {
+              qtyASR = secondLastVal > 0 ? secondLastVal : 1;
+            }
+          }
+        }
+
+        const matchResult = findBestMasterMatch(namaObatASR);
+        const matchedMaster = matchResult.master;
+
+        items.push({
+          namaObat: namaObatASR,
+          zatAktif: matchedMaster ? matchedMaster.zatAktif : "",
+          bentukSediaan: matchedMaster ? matchedMaster.bentukSediaan : "",
+          satuan: matchedMaster ? matchedMaster.satuan : "",
+          jumlah: qtyASR,
+          terbilang: angkaKeTerbilang(qtyASR),
+          matchScore: matchResult.score,
+          matchedMasterName: matchedMaster ? matchedMaster.namaObat : "-"
+        });
+      }
+
+      return items;
+    }
+
+    // =========================================================================
+    // 8. DATA SIMULASI DARI FILE ASR 14 12.PDF (7 HALAMAN)
+    // =========================================================================
+    function loadDemoSampleASR() {
+      const demoRawPages = [
+        {
+          pageNum: 1,
+          rawTypeASR: "Prekursor",
+          noASR: "051/DES-26/KDR/B",
+          rawTanggalASR: "14-December-2026",
+          rawItems: [{ nama: "EFLIN SYRUP", qty: 15 }]
+        },
+        {
+          pageNum: 2,
+          rawTypeASR: "OOT",
+          noASR: "027/DES-26/KDR/C",
+          rawTanggalASR: "14-December-2026",
+          rawItems: [
+            { nama: "LAPISIV-T Tablet", qty: 80 },
+            { nama: "ANALTRAM KAPLET", qty: 220 }
+          ]
+        },
+        {
+          pageNum: 3,
+          rawTypeASR: "OOT",
+          noASR: "028/DES-26/KDR/C",
+          rawTanggalASR: "14-December-2026",
+          rawItems: [{ nama: "GOVOTIL TAB - 5 MG", qty: 32 }]
+        },
+        {
+          pageNum: 4,
+          rawTypeASR: "Prekursor",
+          noASR: "050/DES-26/KDR/B",
+          rawTanggalASR: "14-December-2026",
+          rawItems: [{ nama: "LANOS DROPS", qty: 120 }]
+        },
+        {
+          pageNum: 5,
+          rawTypeASR: "Prekursor",
+          noASR: "052/DES-26/KDR/B",
+          rawTanggalASR: "14-December-2026",
+          rawItems: [{ nama: "ALERFED TABLET", qty: 40 }]
+        },
+        {
+          pageNum: 6,
+          rawTypeASR: "Prekursor",
+          noASR: "053/DES-26/KDR/B",
+          rawTanggalASR: "14-December-2026",
+          rawItems: [{ nama: "RHINOMAX", qty: 60 }]
+        },
+        {
+          pageNum: 7,
+          rawTypeASR: "OKT",
+          noASR: "025/DES-26/KDR/A",
+          rawTanggalASR: "14-December-2026",
+          rawItems: [
+            { nama: "ALGANAX TABLET 0 25", qty: 32 },
+            { nama: "ALGANAX TABLET 0 5", qty: 32 }
+          ]
+        }
+      ];
+
+      scannedPages = demoRawPages.map(p => {
+        const typeUpper = p.rawTypeASR.toUpperCase();
+        let categoryKey = null;
+        if (typeUpper.includes('PREKURSOR')) categoryKey = 'PREKURSOR';
+        else if (typeUpper.includes('OOT')) categoryKey = 'OOT';
+        else if (typeUpper.includes('OKT') || typeUpper.includes('PSIKOTROPIKA')) categoryKey = 'PSIKOTROPIKA';
+
+        const items = p.rawItems.map(ri => {
+          const matchResult = findBestMasterMatch(ri.nama);
+          const m = matchResult.master;
+          return {
+            namaObat: ri.nama,
+            zatAktif: m ? m.zatAktif : "",
+            bentukSediaan: m ? m.bentukSediaan : "",
+            satuan: m ? m.satuan : "",
+            jumlah: ri.qty,
+            terbilang: angkaKeTerbilang(ri.qty),
+            matchScore: matchResult.score,
+            matchedMasterName: m ? m.namaObat : "-"
+          };
+        });
+
+        return {
+          pageNum: p.pageNum,
+          skipped: !categoryKey,
+          rawTypeASR: p.rawTypeASR,
+          categoryKey,
+          noSP: p.noASR,
+          rawTanggalASR: p.rawTanggalASR,
+          tanggalSP: formatTanggalSP(p.rawTanggalASR),
+          items
+        };
+      });
+
+      document.getElementById('upload-status-bar').classList.remove('hidden');
+      document.getElementById('uploaded-filename').textContent = "asr 14 12.pdf (Simulasi)";
+      document.getElementById('uploaded-summary').textContent = "7 halaman dipindai • 7 SP valid dibuat, 0 dilewati";
+
+      initializeAfterScan();
+      showToast("Data contoh ASR 14-12-2026 (7 halaman) berhasil dimuat & dicocokkan!", "success");
+    }
+
+    // =========================================================================
+    // 9. RENDER UI SCAN LOG, EDITOR SP, DAN DOKUMEN A4
+    // =========================================================================
+    function initializeAfterScan() {
+      const validPages = scannedPages.filter(p => !p.skipped);
+      const skippedPages = scannedPages.filter(p => p.skipped);
+
+      document.getElementById('scan-log-card').classList.remove('hidden');
+      document.getElementById('badge-valid-pages').textContent = `${validPages.length} SP`;
+      document.getElementById('badge-skipped-pages').textContent = `${skippedPages.length} Skip`;
+      document.getElementById('valid-sp-count').textContent = validPages.length;
+      document.getElementById('count-mode-all').textContent = validPages.length;
+      document.getElementById('btn-print-all').disabled = validPages.length === 0;
+
+      activePageIndex = scannedPages.findIndex(p => !p.skipped);
+
+      renderPagesList();
+      renderActiveSPEditor();
+      renderAllSPDocuments();
+    }
+
+    function renderPagesList() {
+      const container = document.getElementById('pages-list-container');
+      container.innerHTML = '';
+
+      scannedPages.forEach((page, idx) => {
+        const isSelected = idx === activePageIndex;
+        const div = document.createElement('div');
+
+        if (page.skipped) {
+          div.className = "p-2.5 rounded-xl border border-slate-200 bg-slate-50 opacity-75 flex items-center justify-between gap-2 text-xs";
+          div.innerHTML = `
+            <div class="truncate">
+              <div class="font-semibold text-slate-600">Hal. ${page.pageNum} • ${escapeHtml(page.noASR)}</div>
+              <div class="text-[11px] text-slate-500">Type ASR: <strong>${escapeHtml(page.rawTypeASR)}</strong> (Dilewati / Tidak perlu SP)</div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[10px] font-bold">SKIP</span>
+          `;
+        } else {
+          const cat = SP_CATEGORY_CONFIG[page.categoryKey];
+          div.className = `p-2.5 rounded-xl border cursor-pointer transition flex items-center justify-between gap-2 text-xs ${
+            isSelected ? 'border-blue-600 bg-blue-50/80 ring-1 ring-blue-600' : 'border-slate-200 bg-white hover:border-blue-300'
+          }`;
+          div.onclick = () => selectPageForEdit(idx);
+          div.innerHTML = `
+            <div class="truncate">
+              <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                <span>Hal. ${page.pageNum}</span>
+                <span class="text-slate-400">•</span>
+                <span class="text-blue-900">${escapeHtml(page.noSP)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${page.items.length} item obat • ${escapeHtml(page.rawTanggalASR || '-')}</div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-md border text-[10px] font-bold ${cat.badgeClass}">
+              ${cat.labelShort}
+            </span>
+          `;
+        }
+        container.appendChild(div);
+      });
+    }
+
+    function selectPageForEdit(idx) {
+      if (idx < 0 || idx >= scannedPages.length || scannedPages[idx].skipped) return;
+      activePageIndex = idx;
+      renderPagesList();
+      renderActiveSPEditor();
+      if (previewMode === 'single') {
+        renderAllSPDocuments();
+      } else {
+        const targetSheet = document.getElementById(`sp-sheet-page-${scannedPages[idx].pageNum}`);
+        if (targetSheet) {
+          targetSheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    }
+
+    function renderActiveSPEditor() {
+      const card = document.getElementById('sp-editor-card');
+      if (activePageIndex === -1 || !scannedPages[activePageIndex] || scannedPages[activePageIndex].skipped) {
+        card.classList.add('hidden');
+        return;
+      }
+
+      card.classList.remove('hidden');
+      const sp = scannedPages[activePageIndex];
+
+      document.getElementById('editor-sp-subtitle').textContent = `Halaman ${sp.pageNum} ASR • Type asli: ${sp.rawTypeASR}`;
+      document.getElementById('edit-sp-number').value = sp.noSP;
+      document.getElementById('edit-sp-type').value = sp.categoryKey;
+      document.getElementById('edit-sp-date').value = sp.tanggalSP;
+
+      const itemsContainer = document.getElementById('editor-items-container');
+      itemsContainer.innerHTML = '';
+
+      sp.items.forEach((item, itemIdx) => {
+        const scoreColor = item.matchScore >= 80
+          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+          : item.matchScore >= 50
+            ? 'bg-amber-100 text-amber-800 border-amber-200'
+            : 'bg-rose-100 text-rose-800 border-rose-200';
+
+        const masterOptionsHtml = masterObatList.map((m, mIdx) => {
+          const selected = m.namaObat === item.matchedMasterName ? 'selected' : '';
+          return `<option value="${mIdx}" ${selected}>${escapeHtml(m.namaObat)} (${escapeHtml(m.zatAktif)} | ${escapeHtml(m.bentukSediaan)})</option>`;
+        }).join('');
+
+        const itemDiv = document.createElement('div');
+        itemDiv.className = "p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs";
+        itemDiv.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-blue-900">Item #${itemIdx + 1}</span>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${scoreColor}">
+                ${item.matchScore}% Match
+              </span>
+              <button onclick="removeItemFromActiveSP(${itemIdx})" title="Hapus baris" class="text-slate-400 hover:text-red-600 p-0.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Cocokkan dengan Master Obat:</label>
+            <select onchange="applyMasterSelectionToItem(${itemIdx}, this.value)" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px] font-medium focus:outline-none focus:border-blue-600">
+              <option value="-1">-- Pilih Manual dari Master --</option>
+              ${masterOptionsHtml}
+            </select>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Nama Obat di SP (sesuai ASR)</label>
+              <input type="text" value="${escapeHtml(item.namaObat)}" oninput="updateSPItemField(${itemIdx}, 'namaObat', this.value)" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-medium" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jumlah (QTY)</label>
+              <input type="number" min="1" value="${item.jumlah}" oninput="updateSPItemQty(${itemIdx}, this.value)" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-center" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Zat Aktif</label>
+              <input type="text" value="${escapeHtml(item.zatAktif)}" oninput="updateSPItemField(${itemIdx}, 'zatAktif', this.value)" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Bentuk & Kekuatan</label>
+              <input type="text" value="${escapeHtml(item.bentukSediaan)}" oninput="updateSPItemField(${itemIdx}, 'bentukSediaan', this.value)" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Satuan</label>
+              <input type="text" value="${escapeHtml(item.satuan)}" oninput="updateSPItemField(${itemIdx}, 'satuan', this.value)" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg" />
+            </div>
+          </div>
+        `;
+        itemsContainer.appendChild(itemDiv);
+      });
+    }
+
+    function updateActiveSPMeta(field, value) {
+      if (activePageIndex === -1) return;
+      scannedPages[activePageIndex][field] = value;
+      renderPagesList();
+      renderAllSPDocuments();
+    }
+
+    function updateSPItemField(itemIdx, field, value) {
+      if (activePageIndex === -1) return;
+      scannedPages[activePageIndex].items[itemIdx][field] = value;
+      renderAllSPDocuments();
+    }
+
+    function updateSPItemQty(itemIdx, rawVal) {
+      if (activePageIndex === -1) return;
+      const qty = Math.max(0, parseInt(rawVal, 10) || 0);
+      const item = scannedPages[activePageIndex].items[itemIdx];
+      item.jumlah = qty;
+      item.terbilang = angkaKeTerbilang(qty);
+      renderAllSPDocuments();
+    }
+
+    function applyMasterSelectionToItem(itemIdx, masterIdxStr) {
+      const mIdx = parseInt(masterIdxStr, 10);
+      if (activePageIndex === -1 || isNaN(mIdx) || mIdx < 0 || !masterObatList[mIdx]) return;
+      const m = masterObatList[mIdx];
+      const item = scannedPages[activePageIndex].items[itemIdx];
+      item.zatAktif = m.zatAktif;
+      item.bentukSediaan = m.bentukSediaan;
+      item.satuan = m.satuan;
+      item.matchedMasterName = m.namaObat;
+      item.matchScore = 100;
+      renderActiveSPEditor();
+      renderAllSPDocuments();
+    }
+
+    function addManualItemToActiveSP() {
+      if (activePageIndex === -1) return;
+      scannedPages[activePageIndex].items.push({
+        namaObat: "Nama Obat Baru",
+        zatAktif: "-",
+        bentukSediaan: "-",
+        satuan: "Box",
+        jumlah: 1,
+        terbilang: "SATU",
+        matchScore: 100,
+        matchedMasterName: "-"
+      });
+      renderActiveSPEditor();
+      renderAllSPDocuments();
+    }
+
+    function removeItemFromActiveSP(itemIdx) {
+      if (activePageIndex === -1) return;
+      scannedPages[activePageIndex].items.splice(itemIdx, 1);
+      renderActiveSPEditor();
+      renderAllSPDocuments();
+    }
+
+    function setPreviewMode(mode) {
+      previewMode = mode;
+      const btnAll = document.getElementById('btn-mode-all');
+      const btnSingle = document.getElementById('btn-mode-single');
+      const label = document.getElementById('preview-filter-label');
+
+      if (mode === 'all') {
+        btnAll.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-900 text-white transition";
+        btnSingle.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition";
+        label.textContent = "Menampilkan Semua SP Valid";
+      } else {
+        btnSingle.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-900 text-white transition";
+        btnAll.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition";
+        label.textContent = "Menampilkan Hanya SP Terpilih";
+      }
+      renderAllSPDocuments();
+    }
+
+    // =========================================================================
+    // 10. RENDER TEMPLATE RESMI SURAT PESANAN A4 (PERSIS SAMPEL SP.PDF)
+    // =========================================================================
+    function renderAllSPDocuments() {
+      const wrapper = document.getElementById('print-area-wrapper');
+      const emptyState = document.getElementById('empty-preview-state');
+
+      const validPages = scannedPages.filter(p => !p.skipped);
+      if (validPages.length === 0) {
+        emptyState.classList.remove('hidden');
+        wrapper.innerHTML = '';
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      const pagesToRender = (previewMode === 'single' && activePageIndex !== -1 && !scannedPages[activePageIndex].skipped)
+        ? [scannedPages[activePageIndex]]
+        : validPages;
+
+      wrapper.innerHTML = pagesToRender.map(sp => buildSingleSPSheetHTML(sp)).join('');
+    }
+
+    function buildSingleSPSheetHTML(sp) {
+      const cat = SP_CATEGORY_CONFIG[sp.categoryKey] || SP_CATEGORY_CONFIG.PREKURSOR;
+      const s = appSettings;
+      const docCodeByCategory = {
+        PREKURSOR: s.kodeFormPrekursor || "F/CBG/045-03",
+        OOT: s.kodeFormOOT || "F/CBG/068-02",
+        PSIKOTROPIKA: s.kodeFormPsikotropika || "F/CBG/002-04"
+      };
+      const topRightDocCode = docCodeByCategory[sp.categoryKey] || s.kodeForm || "F/CBG/045-03";
+
+      const rowsHtml = sp.items.map((item, idx) => `
+        <tr>
+          <td style="text-align: center;">${idx + 1}</td>
+          <td style="text-align: left;">${escapeHtml(item.namaObat)}</td>
+          <td style="text-align: left;">${escapeHtml(item.zatAktif)}</td>
+          <td style="text-align: left;">${escapeHtml(item.bentukSediaan)}</td>
+          <td style="text-align: left;">${escapeHtml(item.satuan)}</td>
+          <td style="text-align: center;">${escapeHtml(String(item.jumlah))}</td>
+          <td style="text-align: left;">${escapeHtml(item.terbilang)}</td>
+        </tr>
+      `).join('');
+
+      return `
+        <div id="sp-sheet-page-${sp.pageNum}" class="a4-sheet">
+          <!-- Header: Logo MPI Kiri Atas & Kode Form Kanan Atas -->
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+            <div style="display: flex; align-items: center;">
+              ${renderLogoHeaderHTML(false)}
+            </div>
+            <div style="font-size: 9pt; font-weight: 700; color: #000000; padding-top: 2px; white-space: nowrap;">
+              ${escapeHtml(topRightDocCode)}
+            </div>
+          </div>
+
+          <!-- Judul Surat Pesanan & Nomor SP -->
+          <div style="text-align: center; margin-top: 4px; margin-bottom: 18px;">
+            <div style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2px; color: #000000;">
+              SURAT PESANAN OBAT MENGANDUNG ${escapeHtml(cat.judulKapital)}
+            </div>
+            <div style="font-size: 10pt; font-weight: 700; margin-top: 3px; color: #000000;">
+              Nomor SP : ${escapeHtml(sp.noSP)}
+            </div>
+          </div>
+
+          <!-- Bagian 1: Identitas Pemesan (Apoteker) -->
+          <div style="font-size: 9.8pt; line-height: 1.45; margin-bottom: 12px;">
+            <div style="margin-bottom: 3px;">Yang bertanda tangan di bawah ini:</div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 9.8pt;">
+              <tr>
+                <td style="width: 125px; padding: 1.5px 0; vertical-align: top;">Nama</td>
+                <td style="width: 12px; padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.apotekerNama)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;">Jabatan</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.jabatan)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;">Nomor SIKA</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.sika)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;">No Telp</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.telpApoteker)}</td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Bagian 2: Tujuan PBF (Kantor Pusat) -->
+          <div style="font-size: 9.8pt; line-height: 1.45; margin-bottom: 12px;">
+            <div style="margin-bottom: 3px;">Mengajukan pesanan obat mengandung ${escapeHtml(cat.jenisTitle)} kepada:</div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 9.8pt;">
+              <tr>
+                <td style="width: 125px; padding: 1.5px 0; vertical-align: top;">Nama PBF</td>
+                <td style="width: 12px; padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.pusatNama)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;">Alamat</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.pusatAlamat)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;">Telpon</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.pusatTelp)}</td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Bagian 3: Tabel Item Pesanan -->
+          <div style="font-size: 9.8pt; margin-bottom: 4px;">
+            Jenis obat mengandung ${escapeHtml(cat.jenisTitle)} yang dipesan adalah
+          </div>
+
+          <table class="sp-table">
+            <colgroup>
+              <col style="width: 5%;" />
+              <col style="width: 19%;" />
+              <col style="width: 18%;" />
+              <col style="width: 16%;" />
+              <col style="width: 12%;" />
+              <col style="width: 8%;" />
+              <col style="width: 22%;" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>No.</th>
+                <th>Nama Obat Mengandung ${escapeHtml(cat.jenisTitle)}</th>
+                <th>Zat Aktif ${escapeHtml(cat.jenisTitle)}</th>
+                <th>Bentuk dan Kekuatan Sediaan</th>
+                <th>Satuan</th>
+                <th>Jumlah</th>
+                <th>Terbilang</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+
+          <!-- Bagian 4: Kebutuhan PBF Cabang -->
+          <div style="font-size: 9.8pt; line-height: 1.45; margin-top: 10px;">
+            <div style="margin-bottom: 3px;">Obat ${escapeHtml(cat.jenisPenutup)} tersebut akan digunakan untuk memenuhi kebutuhan:</div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 9.8pt;">
+              <tr>
+                <td style="width: 145px; padding: 1.5px 0; vertical-align: top;">Nama PBF</td>
+                <td style="width: 12px; padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.cabangNama)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;" colspan="3">Alamat Lengkap</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0 1.5px 14px; vertical-align: top;">- Kantor</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.cabangKantor)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0 1.5px 14px; vertical-align: top;">- Gudang</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.cabangGudang)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;">Nomor Ijin PBF</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.izinPbf)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;">No. Sertifikat CDOB</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.cdob)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 1.5px 0; vertical-align: top;">Masa Berlaku</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">:</td>
+                <td style="padding: 1.5px 0; vertical-align: top;">${escapeHtml(s.masaBerlaku)}</td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Bagian 5: Blok Tanda Tangan Kanan Bawah -->
+          <div style="display: flex; justify-content: flex-end; margin-top: 26px; padding-right: 12px;">
+            <div style="text-align: center; font-size: 9.8pt; line-height: 1.4; min-width: 230px;">
+              <div>${escapeHtml(sp.tanggalSP)}</div>
+              <div>Pemesan,</div>
+              <div style="height: 64px;"></div>
+              <div style="text-decoration: underline; font-weight: 400;">
+                (${escapeHtml(s.apotekerTtd)})
+              </div>
+              <div style="margin-top: 2px;">
+                ${escapeHtml(s.sika)}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function triggerPrint() {
+      const validPages = scannedPages.filter(p => !p.skipped);
+      if (validPages.length === 0) {
+        showToast("Tidak ada Surat Pesanan valid untuk dicetak.", "warning");
+        return;
+      }
+      window.print();
+    }
+
+    // =========================================================================
+    // 11. MANAJEMEN TAB & DATABASE MASTER OBAT (EXCEL IMPORT / EXPORT / CRUD)
+    // =========================================================================
+    function switchMainTab(tabName) {
+      const views = ['preview', 'master', 'settings'];
+      views.forEach(v => {
+        const viewEl = document.getElementById(`view-${v}`);
+        const btnEl = document.getElementById(`tab-btn-${v}`);
+        if (v === tabName) {
+          viewEl.classList.remove('hidden');
+          btnEl.className = "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-blue-900 shadow-sm transition";
+        } else {
+          viewEl.classList.add('hidden');
+          btnEl.className = "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition";
+        }
+      });
+    }
+
+    function renderMasterTable() {
+      const tbody = document.getElementById('master-table-body');
+      const query = (document.getElementById('master-search-input').value || "").toLowerCase().trim();
+
+      const filtered = masterObatList
+        .map((item, originalIndex) => ({ ...item, originalIndex }))
+        .filter(item =>
+          item.namaObat.toLowerCase().includes(query) ||
+          item.zatAktif.toLowerCase().includes(query) ||
+          item.bentukSediaan.toLowerCase().includes(query)
+        );
+
+      document.getElementById('master-showing-label').textContent = `Menampilkan ${filtered.length} dari ${masterObatList.length} item`;
+
+      tbody.innerHTML = filtered.map((item, idx) => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-2 px-3 text-slate-500 font-medium">${idx + 1}</td>
+          <td class="py-2 px-3 font-semibold text-slate-800">
+            <input type="text" value="${escapeHtml(item.namaObat)}" onchange="editMasterCell(${item.originalIndex}, 'namaObat', this.value)" class="w-full bg-transparent hover:bg-white focus:bg-white px-1.5 py-1 rounded border border-transparent focus:border-blue-500" />
+          </td>
+          <td class="py-2 px-3 text-slate-700">
+            <input type="text" value="${escapeHtml(item.zatAktif)}" onchange="editMasterCell(${item.originalIndex}, 'zatAktif', this.value)" class="w-full bg-transparent hover:bg-white focus:bg-white px-1.5 py-1 rounded border border-transparent focus:border-blue-500" />
+          </td>
+          <td class="py-2 px-3 text-slate-700">
+            <input type="text" value="${escapeHtml(item.bentukSediaan)}" onchange="editMasterCell(${item.originalIndex}, 'bentukSediaan', this.value)" class="w-full bg-transparent hover:bg-white focus:bg-white px-1.5 py-1 rounded border border-transparent focus:border-blue-500" />
+          </td>
+          <td class="py-2 px-3 text-slate-700">
+            <input type="text" value="${escapeHtml(item.satuan)}" onchange="editMasterCell(${item.originalIndex}, 'satuan', this.value)" class="w-full bg-transparent hover:bg-white focus:bg-white px-1.5 py-1 rounded border border-transparent focus:border-blue-500" />
+          </td>
+          <td class="py-2 px-3 text-center">
+            <button onclick="deleteMasterRow(${item.originalIndex})" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] transition">
+              Hapus
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function editMasterCell(index, field, value) {
+      if (!masterObatList[index]) return;
+      masterObatList[index][field] = value.trim();
+      saveMasterToStorage();
+      showToast("Perubahan Master Obat disimpan & disinkronkan.", "success");
+    }
+
+    function addNewMasterRow() {
+      const nama = document.getElementById('new-master-nama').value.trim();
+      const zat = document.getElementById('new-master-zat').value.trim();
+      const bentuk = document.getElementById('new-master-bentuk').value.trim();
+      const satuan = document.getElementById('new-master-satuan').value.trim();
+
+      if (!nama || !zat) {
+        showToast("Nama Obat dan Zat Aktif wajib diisi.", "warning");
+        return;
+      }
+
+      masterObatList.unshift({
+        namaObat: nama,
+        zatAktif: zat,
+        bentukSediaan: bentuk || "-",
+        satuan: satuan || "Box"
+      });
+
+      saveMasterToStorage();
+      renderMasterTable();
+
+      document.getElementById('new-master-nama').value = '';
+      document.getElementById('new-master-zat').value = '';
+      document.getElementById('new-master-bentuk').value = '';
+      document.getElementById('new-master-satuan').value = '';
+      showToast(`Obat "${nama}" ditambahkan ke Master & Cloud.`, "success");
+    }
+
+    function deleteMasterRow(index) {
+      const deleted = masterObatList.splice(index, 1);
+      saveMasterToStorage();
+      renderMasterTable();
+      if (deleted.length) {
+        showToast(`"${deleted[0].namaObat}" dihapus dari Master & Cloud.`, "info");
+      }
+    }
+
+    function resetDefaultMaster() {
+      masterObatList = [...DEFAULT_MASTER_OBAT];
+      saveMasterToStorage();
+      renderMasterTable();
+      showToast("Database Master Obat dikembalikan ke 70 item default.", "success");
+    }
+
+    function handleImportMasterExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+          const imported = [];
+          rows.forEach(row => {
+            const keys = Object.keys(row);
+            const kNama = keys.find(k => /nama/i.test(k));
+            const kZat = keys.find(k => /zat|aktif/i.test(k));
+            const kBentuk = keys.find(k => /bentuk|kekuatan|sediaan/i.test(k));
+            const kSatuan = keys.find(k => /satuan|uom/i.test(k));
+
+            const namaVal = kNama ? String(row[kNama]).trim() : "";
+            const zatVal = kZat ? String(row[kZat]).trim() : "";
+
+            if (namaVal && zatVal) {
+              imported.push({
+                namaObat: namaVal,
+                zatAktif: zatVal,
+                bentukSediaan: kBentuk ? String(row[kBentuk]).trim() : "-",
+                satuan: kSatuan ? String(row[kSatuan]).trim() : "Box"
+              });
+            }
+          });
+
+          if (imported.length === 0) {
+            showToast("Tidak ditemukan kolom 'Nama Obat' dan 'Zat Aktif' yang valid di Excel.", "error");
+            return;
+          }
+
+          masterObatList = imported;
+          saveMasterToStorage();
+          renderMasterTable();
+          showToast(`Berhasil mengimpor & menyinkronkan ${imported.length} data obat dari Excel!`, "success");
+        } catch (err) {
+          console.error(err);
+          showToast("Gagal membaca file Excel Master Obat.", "error");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    function exportMasterExcel() {
+      const wsData = masterObatList.map((m, idx) => ({
+        "No.": idx + 1,
+        "Nama Obat": m.namaObat,
+        "Zat Aktif": m.zatAktif,
+        "Bentuk dan Kekuatan Sediaan": m.bentukSediaan,
+        "Satuan": m.satuan
+      }));
+      const ws = XLSX.utils.json_to_sheet(wsData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "PPO MASTER");
+      XLSX.writeFile(wb, "PPO_MASTER_OBAT_MPI.xlsx");
+      showToast("File Excel PPO_MASTER_OBAT_MPI.xlsx berhasil diunduh.", "success");
+    }
+
+    // =========================================================================
+    // 12. PENGATURAN IDENTITAS APOTEKER & PBF
+    // =========================================================================
+    function setInputValueSafe(id, value) {
+      const el = document.getElementById(id);
+      if (el) el.value = value ?? "";
+    }
+
+    function getInputValueSafe(id, fallback = "") {
+      const el = document.getElementById(id);
+      return el ? el.value : fallback;
+    }
+
+    function populateSettingsForm() {
+      setInputValueSafe('set-kode-form', appSettings.kodeForm);
+      setInputValueSafe('set-kode-prekursor', appSettings.kodeFormPrekursor);
+      setInputValueSafe('set-kode-oot', appSettings.kodeFormOOT);
+      setInputValueSafe('set-kode-psikotropika', appSettings.kodeFormPsikotropika);
+      setInputValueSafe('set-kota', appSettings.kota);
+      setInputValueSafe('set-apoteker-nama', appSettings.apotekerNama);
+      setInputValueSafe('set-apoteker-ttd', appSettings.apotekerTtd);
+      setInputValueSafe('set-jabatan', appSettings.jabatan);
+      setInputValueSafe('set-sika', appSettings.sika);
+      setInputValueSafe('set-telp-apoteker', appSettings.telpApoteker);
+      setInputValueSafe('set-pusat-nama', appSettings.pusatNama);
+      setInputValueSafe('set-pusat-telp', appSettings.pusatTelp);
+      setInputValueSafe('set-pusat-alamat', appSettings.pusatAlamat);
+      setInputValueSafe('set-cabang-nama', appSettings.cabangNama);
+      setInputValueSafe('set-cabang-kantor', appSettings.cabangKantor);
+      setInputValueSafe('set-cabang-gudang', appSettings.cabangGudang);
+      setInputValueSafe('set-izin-pbf', appSettings.izinPbf);
+      setInputValueSafe('set-cdob', appSettings.cdob);
+      setInputValueSafe('set-masa-berlaku', appSettings.masaBerlaku);
+    }
+
+    function saveSettingsFromForm(showFeedback = false) {
+      appSettings.kodeForm = getInputValueSafe('set-kode-form', appSettings.kodeForm);
+      appSettings.kodeFormPrekursor = getInputValueSafe('set-kode-prekursor', appSettings.kodeFormPrekursor);
+      appSettings.kodeFormOOT = getInputValueSafe('set-kode-oot', appSettings.kodeFormOOT);
+      appSettings.kodeFormPsikotropika = getInputValueSafe('set-kode-psikotropika', appSettings.kodeFormPsikotropika);
+      appSettings.kota = getInputValueSafe('set-kota', appSettings.kota);
+      appSettings.apotekerNama = getInputValueSafe('set-apoteker-nama', appSettings.apotekerNama);
+      appSettings.apotekerTtd = getInputValueSafe('set-apoteker-ttd', appSettings.apotekerTtd);
+      appSettings.jabatan = getInputValueSafe('set-jabatan', appSettings.jabatan);
+      appSettings.sika = getInputValueSafe('set-sika', appSettings.sika);
+      appSettings.telpApoteker = getInputValueSafe('set-telp-apoteker', appSettings.telpApoteker);
+      appSettings.pusatNama = getInputValueSafe('set-pusat-nama', appSettings.pusatNama);
+      appSettings.pusatTelp = getInputValueSafe('set-pusat-telp', appSettings.pusatTelp);
+      appSettings.pusatAlamat = getInputValueSafe('set-pusat-alamat', appSettings.pusatAlamat);
+      appSettings.cabangNama = getInputValueSafe('set-cabang-nama', appSettings.cabangNama);
+      appSettings.cabangKantor = getInputValueSafe('set-cabang-kantor', appSettings.cabangKantor);
+      appSettings.cabangGudang = getInputValueSafe('set-cabang-gudang', appSettings.cabangGudang);
+      appSettings.izinPbf = getInputValueSafe('set-izin-pbf', appSettings.izinPbf);
+      appSettings.cdob = getInputValueSafe('set-cdob', appSettings.cdob);
+      appSettings.masaBerlaku = getInputValueSafe('set-masa-berlaku', appSettings.masaBerlaku);
+
+      saveSettingsToStorage();
+      renderAllSPDocuments();
+      if (showFeedback) {
+        showToast("Data Apoteker & PBF berhasil disimpan!", "success");
+      }
+    }
+
+    function resetDefaultSettings() {
+      appSettings = { ...DEFAULT_SETTINGS };
+      saveSettingsToStorage();
+      populateSettingsForm();
+      renderAllSPDocuments();
+      showToast("Pengaturan dikembalikan ke data default Cabang Kediri.", "info");
+    }
+
+    // Helper sanitasi HTML
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
