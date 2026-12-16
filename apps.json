@@ -2,7 +2,7 @@
   "hubName": "Masih Apoteker HUB",
   "organization": "PT MPI",
   "author": "apt. Muhamad Andriyanto Firdaus, S.Farm",
-  "updatedAt": "2026-12-16T03:37:39.273Z",
+  "updatedAt": "2026-12-16T03:38:58.542Z",
   "apps": [
     {
       "id": "app-1797390958641",
@@ -37,6 +37,15 @@
       "desc": "buat denah ruangan atau gudang 3D",
       "url": "https://masih-apoteker-denah-3d.ai.studio/",
       "color": "from-amber-600 to-orange-700",
+      "sourceType": "url",
+      "category": "Operasional"
+    },
+    {
+      "id": "app-1797392338542",
+      "name": "Monitoring Order Harian",
+      "desc": "verifikasi orderan yang tidak wajar",
+      "url": "https://monitoring-penyaluran-produk-diawasi-pbf-pt-mpi.ai.studio/",
+      "color": "from-[#012949] to-[#018A7A]",
       "sourceType": "url",
       "category": "Operasional"
     }
