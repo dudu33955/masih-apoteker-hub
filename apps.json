@@ -2,7 +2,7 @@
   "hubName": "Masih Apoteker HUB",
   "organization": "PT MPI",
   "author": "apt. Muhamad Andriyanto Firdaus, S.Farm",
-  "updatedAt": "2026-12-16T06:44:52.110Z",
+  "updatedAt": "2026-12-16T06:44:59.974Z",
   "apps": [
     {
       "id": "app-1797390958641",
@@ -36,7 +36,7 @@
       "name": "Denah 3D Mapping suhu",
       "desc": "buat denah ruangan atau gudang 3D",
       "url": "https://masih-apoteker-denah-3d.ai.studio/",
-      "color": "from-amber-600 to-orange-700",
+      "color": "from-cyan-600 to-teal-700",
       "sourceType": "url",
       "category": "Operasional"
     },
