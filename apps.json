@@ -1,3 +1,17 @@
 {
-  "apps": []
+  "hubName": "Masih Apoteker HUB",
+  "organization": "PT MPI",
+  "author": "apt. Muhamad Andriyanto Firdaus, S.Farm",
+  "updatedAt": "2026-12-16T03:15:58.642Z",
+  "apps": [
+    {
+      "id": "app-1797390958641",
+      "name": "SP PPO - Generate",
+      "desc": "auto generate SP PPO from ASR",
+      "url": "https://sp-generator-mpi.ai.studio/",
+      "color": "from-[#012949] to-[#018A7A]",
+      "sourceType": "url",
+      "category": "Operasional"
+    }
+  ]
 }
