@@ -2,7 +2,7 @@
   "hubName": "Masih Apoteker HUB",
   "organization": "PT MPI",
   "author": "apt. Muhamad Andriyanto Firdaus, S.Farm",
-  "updatedAt": "2026-12-16T03:18:41.207Z",
+  "updatedAt": "2026-12-16T03:29:08.717Z",
   "apps": [
     {
       "id": "app-1797390958641",
@@ -19,6 +19,15 @@
       "desc": "pantau suhu gudang online",
       "url": "https://masih-apoteker-monitoring-suhu-gudang-chiller.ai.studio",
       "color": "from-cyan-600 to-teal-700",
+      "sourceType": "url",
+      "category": "Operasional"
+    },
+    {
+      "id": "app-1797391748717",
+      "name": "2D denah",
+      "desc": "buat denah 2D",
+      "url": "https://masihapt-designdenah-2d.ai.studio/",
+      "color": "from-[#012949] to-[#018A7A]",
       "sourceType": "url",
       "category": "Operasional"
     }
