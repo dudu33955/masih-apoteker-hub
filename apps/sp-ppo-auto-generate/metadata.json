@@ -1,0 +1,6 @@
+{
+  "name": "SP Generator MPI",
+  "description": "Auto-Generator Surat Pesanan (Prekursor, OOT, Psikotropika) dari PDF ASR dengan Master Obat tersinkronisasi online untuk PT Millennium Pharmacon International Tbk.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
